@@ -72,6 +72,10 @@ parser.add_argument(
     "--body-name", choices=BODY_NAMES, default=None,
     help="GarmentCode body (default: OMNIFABRIC_BODY_NAME or mean_all)",
 )
+parser.add_argument(
+    "--sim-config", default=SIM_PROPS,
+    help="Path to a GarmentCode simulator and render YAML",
+)
 args = parser.parse_args()
 try:
     body_name, _, _ = resolve_body(args.body_name)
@@ -87,9 +91,10 @@ else:
 # GarmentCodeRC's system.json resolves bodies/sim configs relative to its own root
 garment_json_paths = [os.path.abspath(p) for p in garment_json_paths]
 easy_texture_path = os.path.abspath(args.easy_texture_path) if args.easy_texture_path else ''
+sim_config = os.path.abspath(args.sim_config)
 os.chdir(GARMENTCODE_ROOT)
 
 for json_spec_file in garment_json_paths:
     json_spec_file = json_spec_file.replace('validate_garment', 'valid_garment')
     print(f"Simulating {os.path.basename(json_spec_file).replace('_specification.json', '')}")
-    run_simultion_warp(json_spec_file, SIM_PROPS, os.path.dirname(json_spec_file), easy_texture_path=easy_texture_path, body_name=body_name)
+    run_simultion_warp(json_spec_file, sim_config, os.path.dirname(json_spec_file), easy_texture_path=easy_texture_path, body_name=body_name)
