@@ -15,6 +15,7 @@ import warp as wp
 
 from omnifabric.paths import GARMENTCODE_ROOT, SIM_PROPS
 from omnifabric.sewing.body import BODY_NAMES, SMPL_BODIES, resolve_body
+from omnifabric.sewing.obj_normals import ensure_vertex_normals
 from omnifabric.utils.quiet import quiet
 
 sys.path.insert(1, GARMENTCODE_ROOT)
@@ -61,6 +62,8 @@ def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path,
             optimize_storage=False,
             verbose=False
         )
+        if save_vertex_normals:
+            ensure_vertex_normals(paths.g_sim)
         props.serialize(paths.element_sim_props)
 
 
