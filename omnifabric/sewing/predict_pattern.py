@@ -258,27 +258,31 @@ def main(args):
     # optional extra constraints for the prediction, e.g. "no hoodies"
     guidance_txt = os.environ.get("GUIDANCE_TXT", "").strip()
 
+    prediction_mode = os.environ.get("OMNIFABRIC_PREDICTION_MODE", "two_pass")
+    if prediction_mode not in ("two_pass", "image_only"):
+        raise ValueError(f"Unknown prediction mode: {prediction_mode}")
+    slot = os.environ.get("GARMENTS", "all").strip().lower()
+    target = {
+        "upper": "Focus on the upper garment. Do not convert it into a full-body garment. Use null for absent components.",
+        "lower": "Focus on the lower garment. Do not infer an attached top. Use null for absent components.",
+        "wholebody": "Describe the single full-body garment, with its upper and lower components if present.",
+        "all": "Describe the garments separately when they are separate pieces.",
+    }.get(slot, "Describe the garments separately when they are separate pieces.")
+    question1 = "Describe the visible geometry of the apparel in JSON. " + target
+    question2 = "Estimate the sewing pattern code in GarmentCode JSON from the image. " + target
+    guidance = f"\nGarment description: {guidance_txt}" if guidance_txt else ""
+
     for i in range(len(val_dataset)):
         data_item = val_dataset[i]
+        description = ""
+        passes = (0, 1) if prediction_mode == "two_pass" else (1,)
 
-        # 1. describe the garments (JSON), 2. predict the sewing pattern from the image and that description
-        question1 = 'Can you describe the geometry features of the apparel worn by the model in the Json format?  \
-            For full-body garments like dresses, specify both upper body and skirt/bottom components. And please do not inclue waistband.'
-        question2 = 'Can you estimate the sewing pattern code based on the image and description? For dresses, ensure meta.upper and meta.bottom are both specified.\
-            And please do not inclue waistband.'
-        questions = [question1, question2]
-
-        for k in range(len(questions)):
+        for k in passes:
             conv = conversation_lib.conv_templates[model_args.version].copy()
             conv.messages = []
-            if k == 0:
-                prompt = question1
-                if guidance_txt:
-                    prompt += f"\nPlease follow these constraints: {guidance_txt}"
-                prompt = DEFAULT_IMAGE_TOKEN + "\n" + prompt
-            else:
-                extra = f"\nPlease follow these constraints: {guidance_txt}" if guidance_txt else ""
-                prompt = DEFAULT_IMAGE_TOKEN + "\n" + question2 + extra + "\n" + text_output.replace('upper_garment', 'upperbody_garment').replace('lower_garment', 'lowerbody_garment')
+            question = question1 if k == 0 else question2
+            context = f"\nInitial geometry estimate: {description}" if k == 1 and description else ""
+            prompt = DEFAULT_IMAGE_TOKEN + "\n" + question + guidance + context
 
             conv.append_message(conv.roles[0], prompt)
             conv.append_message(conv.roles[1], None)
@@ -305,6 +309,7 @@ def main(args):
             text_output = tokenizer.decode(output_ids, skip_special_tokens=False).strip().replace("</s>", "")
 
             if k == 0:
+                description = text_output.replace("upper_garment", "upperbody_garment").replace("lower_garment", "lowerbody_garment")
                 continue
 
             text_output = text_output.replace('[STARTS]', '').replace('[SEG]', '').replace('[ENDS]', '')
