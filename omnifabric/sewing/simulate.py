@@ -14,14 +14,14 @@ from pathlib import Path
 import warp as wp
 
 from omnifabric.paths import GARMENTCODE_ROOT, SIM_PROPS
-from omnifabric.sewing.body import BODY_NAMES, resolve_body
+from omnifabric.sewing.body import BODY_NAMES, SMPL_BODIES, resolve_body
 from omnifabric.utils.quiet import quiet
 
 sys.path.insert(1, GARMENTCODE_ROOT)
 wp.config.quiet = True  # no Warp banner (GarmentCode initializes Warp on import)
 
 
-def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path, body_name=None):
+def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path, body_name=None, save_vertex_normals=False):
     body_name, _, _ = resolve_body(body_name)
     from pygarment.meshgen.boxmeshgen import BoxMesh
     from pygarment.meshgen.simulation import run_sim
@@ -40,7 +40,7 @@ def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path,
         out_path=output_path,
         in_name=garment_name,
         body_name=body_name,
-        smpl_body=False,
+        smpl_body=body_name in SMPL_BODIES,
         add_timestamp=False,
         system_path=os.path.join(GARMENTCODE_ROOT, 'system.json'),
         easy_texture_path=easy_texture_path
@@ -56,7 +56,7 @@ def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path,
             garment_box_mesh.name,
             props,
             paths,
-            save_v_norms=False,
+            save_v_norms=save_vertex_normals,
             store_usd=False,  # True slows the simulation down to CPU rates
             optimize_storage=False,
             verbose=False
@@ -75,6 +75,10 @@ parser.add_argument(
 parser.add_argument(
     "--sim-config", default=SIM_PROPS,
     help="Path to a GarmentCode simulator and render YAML",
+)
+parser.add_argument(
+    "--save-vertex-normals", action="store_true",
+    help="Recompute and retain normals in the exported draped OBJ",
 )
 args = parser.parse_args()
 try:
@@ -97,4 +101,4 @@ os.chdir(GARMENTCODE_ROOT)
 for json_spec_file in garment_json_paths:
     json_spec_file = json_spec_file.replace('validate_garment', 'valid_garment')
     print(f"Simulating {os.path.basename(json_spec_file).replace('_specification.json', '')}")
-    run_simultion_warp(json_spec_file, sim_config, os.path.dirname(json_spec_file), easy_texture_path=easy_texture_path, body_name=body_name)
+    run_simultion_warp(json_spec_file, sim_config, os.path.dirname(json_spec_file), easy_texture_path=easy_texture_path, body_name=body_name, save_vertex_normals=args.save_vertex_normals)

@@ -5,7 +5,8 @@ from pathlib import Path
 
 from omnifabric.paths import GARMENTCODE_ROOT
 
-BODY_NAMES = ("mean_all", "mean_male", "mean_female")
+SMPL_BODIES = ("m_smpl_average_A40", "f_smpl_average_A40")
+BODY_NAMES = ("mean_all", "mean_male", "mean_female", *SMPL_BODIES)
 BODY_ENV = "OMNIFABRIC_BODY_NAME"
 
 
