@@ -1,4 +1,4 @@
-"""Simulate sewing patterns on the mean body with GarmentCode (NVIDIA Warp).
+"""Simulate sewing patterns on a selected GarmentCode body (NVIDIA Warp).
 
 Usage:
     python -m omnifabric.sewing.simulate --all_paths_json <chatgarment_output_dir>
@@ -14,13 +14,15 @@ from pathlib import Path
 import warp as wp
 
 from omnifabric.paths import GARMENTCODE_ROOT, SIM_PROPS
+from omnifabric.sewing.body import BODY_NAMES, resolve_body
 from omnifabric.utils.quiet import quiet
 
 sys.path.insert(1, GARMENTCODE_ROOT)
 wp.config.quiet = True  # no Warp banner (GarmentCode initializes Warp on import)
 
 
-def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path):
+def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path, body_name=None):
+    body_name, _, _ = resolve_body(body_name)
     from pygarment.meshgen.boxmeshgen import BoxMesh
     from pygarment.meshgen.simulation import run_sim
     import pygarment.data_config as data_config
@@ -37,7 +39,7 @@ def run_simultion_warp(pattern_spec, sim_config, output_path, easy_texture_path)
         in_element_path=spec_path.parent,
         out_path=output_path,
         in_name=garment_name,
-        body_name='mean_all',
+        body_name=body_name,
         smpl_body=False,
         add_timestamp=False,
         system_path=os.path.join(GARMENTCODE_ROOT, 'system.json'),
@@ -66,7 +68,15 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--all_paths_json", type=str, default='', help="ChatGarment output folder (simulate all garments)")
 parser.add_argument("--json_spec_file", type=str, default='', help="a single garment specification")
 parser.add_argument("--easy_texture_path", type=str, default='', help="texture to apply to the garment")
+parser.add_argument(
+    "--body-name", choices=BODY_NAMES, default=None,
+    help="GarmentCode body (default: OMNIFABRIC_BODY_NAME or mean_all)",
+)
 args = parser.parse_args()
+try:
+    body_name, _, _ = resolve_body(args.body_name)
+except (ValueError, FileNotFoundError) as error:
+    parser.error(str(error))
 
 if args.all_paths_json:
     with open(os.path.join(args.all_paths_json, 'vis_new/all_json_spec_files.json')) as f:
@@ -82,4 +92,4 @@ os.chdir(GARMENTCODE_ROOT)
 for json_spec_file in garment_json_paths:
     json_spec_file = json_spec_file.replace('validate_garment', 'valid_garment')
     print(f"Simulating {os.path.basename(json_spec_file).replace('_specification.json', '')}")
-    run_simultion_warp(json_spec_file, SIM_PROPS, os.path.dirname(json_spec_file), easy_texture_path=easy_texture_path)
+    run_simultion_warp(json_spec_file, SIM_PROPS, os.path.dirname(json_spec_file), easy_texture_path=easy_texture_path, body_name=body_name)
